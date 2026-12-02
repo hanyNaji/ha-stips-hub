@@ -1,0 +1,43 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Connect to STIPS HUB",
+        "description": "Enter the hub's address. Hubs on your network are usually discovered automatically. HTTPS is recommended. Disable TLS only for a development HTTP hub; HTTP sends credentials and commands without encryption. Leave Port empty to use 443 for HTTPS or 80 for HTTP.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "tls": "Use HTTPS (disable only for development HTTP hubs)"
+        }
+      },
+      "pair": {
+        "title": "Pair with STIPS HUB at {host}",
+        "description": "Enter the pairing code printed on the label on the bottom of the hub. It is used once to pair and is not stored. A hub set up with one owner account (development and bench builds) takes the account instead, as name:password. {tls_warning}",
+        "data": {
+          "secret": "Pairing code"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Pair again",
+        "description": "The hub no longer accepts Home Assistant's access, or it now presents a different certificate (it may have been revoked in the STIPS app, or the hub was reset or replaced). Enter the pairing code from the hub's label (or name:password on an owner-account hub) to pair again.",
+        "data": {
+          "secret": "Pairing code"
+        }
+      }
+    },
+    "error": {
+      "invalid_secret": "That pairing code was not accepted.",
+      "locked_out": "Too many attempts. Wait a few minutes, then try again.",
+      "not_provisioned": "This hub has no pairing code yet. Finish setting it up in the STIPS app first.",
+      "cannot_connect": "Could not connect to the hub.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "already_configured": "This hub is already added.",
+      "transport_changed": "This hub is already configured with a different HTTP/HTTPS setting. Home Assistant will not silently change transport security. Remove the existing entry and add it again using the intended transport.",
+      "reauth_successful": "Paired again.",
+      "unsupported_api": "This hub uses an API version this integration does not support. Update the integration."
+    }
+  }
+}
