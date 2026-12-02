@@ -17,11 +17,11 @@ Marketplace:
 
 After installation, this link opens the integration setup flow:
 
-[![Set up STIPS HUB](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=stips)
+[![Set up STIPS HUB](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=stips_hub)
 
 ## Manual installation
 
-Copy this `stips` directory into `config/custom_components/stips/` and restart
+Copy this `stips_hub` directory into `config/custom_components/stips_hub/` and restart
 Home Assistant.
 
 ## Setup and support

@@ -420,11 +420,11 @@ def device_info(device: dict[str, Any], hub_id: str) -> dict[str, Any]:
     """Device-registry fields (INTERFACES.md (Part C) s4) as a plain dict."""
     zone = device.get("zone")
     info: dict[str, Any] = {
-        "identifiers": {("stips", device["ieee"])},
+        "identifiers": {("stips_hub", device["ieee"])},
         "name": device.get("name") or device["ieee"],
         "manufacturer": device.get("manufacturer") or None,
         "model": device.get("model") or None,
-        "via_device": ("stips", hub_id),
+        "via_device": ("stips_hub", hub_id),
     }
     room = device.get("room")
     if isinstance(room, dict) and room.get("name"):

@@ -1,6 +1,6 @@
 """Constants for the STIPS HUB integration."""
 
-DOMAIN = "stips"
+DOMAIN = "stips_hub"
 
 CONF_HUB_ID = "hub_id"
 CONF_TLS = "tls"
