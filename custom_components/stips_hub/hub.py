@@ -51,6 +51,7 @@ class StipsHub:
         backoff: Backoff | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         on_security_event: Callable[[dict[str, Any]], None] | None = None,
+        on_automation_notice: Callable[[dict[str, Any]], None] | None = None,
         on_auth_failed: Callable[[], None] | None = None,
     ) -> None:
         self.client = client
@@ -62,6 +63,7 @@ class StipsHub:
         self._backoff = backoff or Backoff()
         self._sleep = sleep
         self._on_security_event = on_security_event
+        self._on_automation_notice = on_automation_notice
         self._on_auth_failed = on_auth_failed
         self._listeners: dict[str, set[Listener]] = {}
         self._task: asyncio.Task | None = None
@@ -98,6 +100,8 @@ class StipsHub:
         self._notify(keys)
         if change.security_event is not None and self._on_security_event is not None:
             self._on_security_event(change.security_event)
+        if change.automation_notice is not None and self._on_automation_notice is not None:
+            self._on_automation_notice(change.automation_notice)
 
     def _set_connected(self, value: bool) -> None:
         if self.connected != value:

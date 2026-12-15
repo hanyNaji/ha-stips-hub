@@ -14,7 +14,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .client import StipsClient
-from .const import CONF_FINGERPRINT, CONF_HUB_ID, CONF_TLS, CONF_TOKEN, DOMAIN, EVENT_SECURITY
+from .const import CONF_FINGERPRINT, CONF_HUB_ID, CONF_TLS, CONF_TOKEN, DOMAIN, EVENT_SECURITY, EVENT_AUTOMATION_NOTICE
 from .errors import StipsAuthError, StipsError
 from .hub import StipsHub
 
@@ -54,7 +54,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: StipsConfigEntry) -> boo
     def on_auth_failed() -> None:
         entry.async_start_reauth(hass)
 
+    def on_automation_notice(event: dict) -> None:
+        hass.bus.async_fire(EVENT_AUTOMATION_NOTICE, {"hub_id": hub_id, **event})
+
     hub = StipsHub(client, hub_id, on_security_event=on_security_event,
+                   on_automation_notice=on_automation_notice,
                    on_auth_failed=on_auth_failed)
 
     # One snapshot before the platforms load, so entities are created for

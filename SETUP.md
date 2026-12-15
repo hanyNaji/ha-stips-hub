@@ -57,3 +57,5 @@ sirens, identify buttons, button/scene events, climate, and fans. Unknown
 capabilities remain visible as read-only sensors. Security events are emitted
 on the Home Assistant event bus as `stips_security_event`.
 
+
+Hub automation notices appear on the Home Assistant event bus as `stips_automation_notice` with `hub_id`, `rule`, `text`, `severity`, `seq`, and `ts`. Notifications stay local to the hub unless a Home Assistant automation handles this event.

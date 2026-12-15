@@ -19,5 +19,6 @@ def default_api_port(tls: bool) -> int:
 # automations can react to "MOTION_DETECTED in zone 3 while away" without
 # polling an entity.
 EVENT_SECURITY = "stips_security_event"
+EVENT_AUTOMATION_NOTICE = "stips_automation_notice"
 
 CLIENT_NAME = "Home Assistant"

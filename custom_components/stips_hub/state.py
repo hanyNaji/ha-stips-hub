@@ -31,7 +31,8 @@ class Change:
     devices: set[str] = field(default_factory=set)   # IEEEs
     alarm: bool = False
     network: bool = False
-    security_event: dict[str, Any] | None = None     # to fire on the HA bus
+    security_event: dict[str, Any] | None = None
+    automation_notice: dict[str, Any] | None = None     # to fire on the HA bus
 
 
 class HubState:
@@ -105,8 +106,12 @@ class HubState:
 
     def _on_device_state(self, msg: dict[str, Any]) -> Change | str | None:
         dev = self.devices.get(msg.get("device", ""))
-        if dev is None or msg.get("state") in ("joined", "ready", "degraded"):
-            return RESYNC  # membership/interview may have added endpoints or capabilities
+        if dev is None:
+            return RESYNC
+        status = msg.get("state")
+        heartbeat = msg.get("heard") is True and status == dev.get("state")
+        if status == "joined" or (status in ("ready", "degraded") and not heartbeat):
+            return RESYNC
         if "state" in msg:
             dev["state"] = msg["state"]
         power = dev.setdefault("power", {})
@@ -132,6 +137,9 @@ class HubState:
             if key in msg:
                 self.network[key] = msg[key]
         return Change(network=True)
+
+    def _on_automation_notice(self, msg: dict[str, Any]) -> Change:
+        return Change(automation_notice={k: v for k, v in msg.items() if k != "type"})
 
     def _on_security_event(self, msg: dict[str, Any]) -> Change:
         event = {k: v for k, v in msg.items() if k != "type"}
