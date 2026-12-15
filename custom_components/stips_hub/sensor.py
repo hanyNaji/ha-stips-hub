@@ -36,7 +36,7 @@ class StipsSensor(StipsDeviceEntity, SensorEntity):
     def available(self) -> bool:
         # Link quality and interview state stay visible for an offline
         # device: that is exactly when the user needs them.
-        if self.spec.capability in ("_lqi", "_state"):
+        if self.spec.capability in ("_lqi", "_rssi", "_state"):
             return self.hub.connected and self.device is not None
         return super().available
 
@@ -47,6 +47,9 @@ class StipsSensor(StipsDeviceEntity, SensorEntity):
             return None
         if self.spec.capability == "_lqi":
             return (dev.get("link") or {}).get("quality")
+        if self.spec.capability == "_rssi":
+            value = (dev.get("link") or {}).get("rssi")
+            return value if isinstance(value, (int, float)) and not isinstance(value, bool) and -128 < value < 0 else None
         if self.spec.capability == "_state":
             state = dev.get("state")
             return state if state in INTERVIEW_STATES else None
@@ -58,6 +61,8 @@ class StipsSensor(StipsDeviceEntity, SensorEntity):
     @property
     def native_unit_of_measurement(self) -> str | None:
         dev = self.device
+        if self.spec.capability == "_rssi":
+            return "dBm"
         if dev is None or self.spec.capability.startswith("_"):
             return None
         return model.capability_unit(dev, self.spec.capability, self.spec.endpoint)

@@ -214,6 +214,8 @@ def entities_for_device(device: dict[str, Any]) -> list[EntitySpec]:
     # Diagnostics every device has: link quality and interview state.
     specs.append(EntitySpec(f"stips_{ieee}_lqi", SENSOR, ieee, 0, "_lqi",
                             "Link quality", None, None, "measurement", True))
+    specs.append(EntitySpec(f"stips_{ieee}_rssi", SENSOR, ieee, 0, "_rssi",
+                            "Signal strength", "signal_strength", "dBm", "measurement", True))
     specs.append(EntitySpec(f"stips_{ieee}_state", SENSOR, ieee, 0, "_state",
                             "Interview state", "enum", None, None, True))
     return specs

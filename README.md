@@ -32,3 +32,5 @@ using the code on the hub label. See the [setup and transport guide](https://git
 
 Report integration issues at <https://github.com/hanyNaji/ha-stips-hub/issues>.
 
+
+The integration exposes reported Zigbee RSSI in dBm as a diagnostic sensor. Unknown readings remain unavailable. Hub display categories do not change Home Assistant entity types.
