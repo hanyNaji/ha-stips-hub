@@ -86,6 +86,14 @@ async def fetch_fingerprint(host: str, port: int, timeout: float = 10.0) -> str:
         del reader
 
 
+def _retry_seconds(value: Any) -> float:
+    try:
+        seconds = float(value)
+    except (ValueError, TypeError, OverflowError):
+        return 5.0
+    return seconds if 0 < seconds <= 86400 else 5.0
+
+
 def _result(status: int, data: Any, retry_after: float | None) -> dict[str, Any]:
     """The same answer rules for REST and for calls over the stream."""
     if 200 <= status < 300:
@@ -98,7 +106,7 @@ def _result(status: int, data: Any, retry_after: float | None) -> dict[str, Any]
     if status == 401:
         raise StipsAuthError(message or code)
     if status == 429:
-        retry = retry_after if retry_after is not None else float(err_obj.get("retry_after", 1))
+        retry = retry_after if retry_after is not None else _retry_seconds(err_obj.get("retry_after", 1))
         raise StipsRateLimited(code, retry)
     raise StipsApiError(status, code, message)
 
@@ -191,7 +199,7 @@ class StipsClient:
                         raise StipsError(f"hub sent non-JSON ({resp.status})") from err
                     retry_after = resp.headers.get("Retry-After")
                     return _result(resp.status, data,
-                                   float(retry_after) if retry_after is not None else None)
+                                   _retry_seconds(retry_after) if retry_after is not None else None)
             except aiohttp.ServerFingerprintMismatch as err:
                 raise StipsIdentityChanged(
                     "the hub's certificate changed; pair it again") from err
@@ -235,7 +243,7 @@ class StipsClient:
             self._pending.pop(call_id, None)
         retry = msg.get("retry_after")
         return _result(int(msg.get("status", 500)), msg.get("body"),
-                       float(retry) if retry is not None else None)
+                       _retry_seconds(retry) if retry is not None else None)
 
     def _answer(self, msg: dict[str, Any]) -> None:
         fut = self._pending.get(msg.get("call"))      # type: ignore[arg-type]
@@ -323,7 +331,15 @@ class StipsClient:
                 self._ws = ws
                 async with self._send_lock:
                     await ws.send_json({"since": since})
-                async for msg in ws:
+                # Pongs alone do not prove that the hub accepted our cursor.
+                deadline = asyncio.get_running_loop().time() + self._timeout_s
+                subscribed = False
+                while True:
+                    if subscribed:
+                        msg = await ws.receive()
+                    else:
+                        async with asyncio.timeout_at(deadline):
+                            msg = await ws.receive()
                     if msg.type == aiohttp.WSMsgType.TEXT:
                         try:
                             data = json.loads(msg.data)
@@ -336,14 +352,16 @@ class StipsClient:
                             self._answer(data)
                             continue
                         if kind == "subscribed":
+                            subscribed = True
                             self._calls_ok = bool(data.get("calls"))
                         yield data
-                    elif msg.type in (aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR):
+                    elif msg.type in (aiohttp.WSMsgType.CLOSE, aiohttp.WSMsgType.CLOSING,
+                                     aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR):
                         break
         except aiohttp.WSServerHandshakeError as err:
             if err.status == 429:
                 delay = (err.headers or {}).get("Retry-After", "")
-                raise StipsRateLimited("RATE_LIMITED", float(delay) if delay.isdecimal() else 5.0) from err
+                raise StipsRateLimited("RATE_LIMITED", _retry_seconds(delay)) from err
             if err.status in (401, 403):
                 raise StipsAuthError("stream refused") from err
             raise StipsConnectionError(str(err)) from err
