@@ -33,8 +33,8 @@ class StipsEvent(StipsDeviceEntity, EventEntity):
     @callback
     def _changed(self) -> None:
         presses = self._presses()
-        if presses != self._seen:
-            self._seen = presses
+        previous, self._seen = self._seen, presses
+        if presses > previous:
             kind = model.event_type(self.spec.capability, self.value())
             if kind is not None and kind in self._attr_event_types:
                 self._trigger_event(kind)

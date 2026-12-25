@@ -166,6 +166,9 @@ class StipsClient:
                 return await self._call(method, path, body, params)
             except _NoStream:
                 pass                     # nothing was sent: REST is safe
+            except StipsConnectionError:
+                if method.upper() != "GET":
+                    raise  # the hub may already have executed the command
         return await self._rest(method, path, body, params)
 
     async def _rest(self, method: str, path: str, body: dict[str, Any] | None,
@@ -262,8 +265,8 @@ class StipsClient:
     async def version(self) -> dict[str, Any]:
         return await self.request("GET", "/version")
 
-    async def devices(self) -> list[dict[str, Any]]:
-        """Every device in full, following the list's paging."""
+    async def device_summaries(self) -> list[dict[str, Any]]:
+        """Every device summary, following the list's paging."""
         summaries: list[dict[str, Any]] = []
         offset: int | None = 0
         while offset is not None:
@@ -272,6 +275,10 @@ class StipsClient:
             summaries.extend(page.get("devices", []))
             nxt = page.get("next")
             offset = nxt if isinstance(nxt, int) and nxt > offset else None
+        return summaries
+
+    async def devices(self) -> list[dict[str, Any]]:
+        summaries = await self.device_summaries()
         return [await self.request("GET", f"/devices/{d['ieee']}") for d in summaries]
 
     async def alarm(self) -> dict[str, Any]:
@@ -310,7 +317,7 @@ class StipsClient:
         """
         try:
             async with self._session.ws_connect(
-                self._ws_url, headers=self._headers(), ssl=self._ssl, heartbeat=30,
+                self._ws_url, headers=self._headers(), ssl=self._ssl, heartbeat=3,
                 protocols=("stips.v1",),
             ) as ws:
                 self._ws = ws
@@ -334,6 +341,9 @@ class StipsClient:
                     elif msg.type in (aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR):
                         break
         except aiohttp.WSServerHandshakeError as err:
+            if err.status == 429:
+                delay = (err.headers or {}).get("Retry-After", "")
+                raise StipsRateLimited("RATE_LIMITED", float(delay) if delay.isdecimal() else 5.0) from err
             if err.status in (401, 403):
                 raise StipsAuthError("stream refused") from err
             raise StipsConnectionError(str(err)) from err

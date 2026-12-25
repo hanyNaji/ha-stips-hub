@@ -134,24 +134,42 @@ class StipsHub:
         hub asked for a resync (reconnect at once); False when the stream
         closed (a disconnect). Raises on errors."""
         await self.snapshot()
+        stream = asyncio.create_task(self._consume_stream())
+        inventory = asyncio.create_task(self._watch_inventory())
         try:
-            # Removal has no guaranteed local event. Bound staleness by
-            # periodically taking a fresh authoritative inventory snapshot.
-            async with asyncio.timeout(INVENTORY_REFRESH_S):
-                async with aclosing(self.client.stream(self.state.last_seq)) as stream:
-                    async for msg in stream:
-                        if msg.get("type") == "subscribed":
-                            self._backoff.reset()
-                            self._set_connected(True)
-                            continue
-                        result = self.state.apply(msg)
-                        if result == RESYNC:
-                            _LOGGER.info("hub %s: events were missed, resynchronising", self.hub_id)
-                            return True
-                        if isinstance(result, Change):
-                            self._apply_change(result)
-        except TimeoutError:
-            return True
+            done, _ = await asyncio.wait((stream, inventory),
+                                         return_when=asyncio.FIRST_COMPLETED)
+            return (stream if stream in done else inventory).result()
+        finally:
+            stream.cancel()
+            inventory.cancel()
+            await asyncio.gather(stream, inventory, return_exceptions=True)
+
+    async def _watch_inventory(self) -> bool:
+        # Removal and late interview results can arrive without a push event.
+        # Preserve duplicates because separate endpoints can share the same ID.
+        while True:
+            await asyncio.sleep(INVENTORY_REFRESH_S)
+            summaries = await self.client.device_summaries()
+            current = {ieee: sorted(c["id"] for c in dev.get("capabilities", [])
+                                    if isinstance(c, dict) and "id" in c)
+                       for ieee, dev in self.state.devices.items()}
+            if {d["ieee"]: sorted(d.get("capabilities", [])) for d in summaries} != current:
+                return True
+
+    async def _consume_stream(self) -> bool:
+        async with aclosing(self.client.stream(self.state.last_seq)) as stream:
+            async for msg in stream:
+                if msg.get("type") == "subscribed":
+                    self._backoff.reset()
+                    self._set_connected(True)
+                    continue
+                result = self.state.apply(msg)
+                if result == RESYNC:
+                    _LOGGER.info("hub %s: events were missed, resynchronising", self.hub_id)
+                    return True
+                if isinstance(result, Change):
+                    self._apply_change(result)
         return False
 
     async def run(self) -> None:

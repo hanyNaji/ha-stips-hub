@@ -11,6 +11,6 @@
   "issue_tracker": "https://github.com/hanyNaji/ha-stips-hub/issues",
   "loggers": ["custom_components.stips_hub"],
   "requirements": [],
-  "version": "0.1.1",
+  "version": "0.1.2",
   "zeroconf": ["_stips._tcp.local."]
 }

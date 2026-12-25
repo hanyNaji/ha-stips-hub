@@ -55,6 +55,16 @@ class HubState:
         """Replace everything with a REST snapshot taken at `newest_seq`."""
         change = Change()
         fresh = {d["ieee"]: copy.deepcopy(d) for d in devices if "ieee" in d}
+        # A REST snapshot is not a press. Preserve local counters by identity,
+        # even if the endpoint ordering changed during the interview.
+        for ieee, device in fresh.items():
+            previous = self.devices.get(ieee, {})
+            counts = {(c.get("endpoint", 1), c.get("id")): c.get("_presses", 0)
+                      for c in previous.get("capabilities", []) if isinstance(c, dict)
+                      and c.get("kind") == "event"}
+            for cap in device.get("capabilities", []):
+                if isinstance(cap, dict) and cap.get("kind") == "event":
+                    cap["_presses"] = counts.get((cap.get("endpoint", 1), cap.get("id")), 0)
         change.devices = set(fresh) | set(self.devices)
         self.devices = fresh
         self.alarm = copy.deepcopy(alarm) if alarm else {}
